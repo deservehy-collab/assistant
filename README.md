@@ -4,8 +4,7 @@
 
 ## 下载安装
 
-- **APK 下载**：[个人助手.apk](https://github.com/deservehy-collab/assistant/raw/main/%E4%B8%AA%E4%BA%BA%E5%8A%A9%E6%89%8B.apk)
-- 也可以在 [Releases](https://github.com/deservehy-collab/assistant/releases) 页面下载带版本号的安装包
+- **APK 下载**：[个人助手.apk](https://github.com/deservehy-collab/assistant/raw/main/%E4%B8%AA%E4%BA%BA%E5%8A%A9%E6%89%8B.apk)（仓库根目录，版本 2026.12.20）
 - 系统要求：Android 10（API 29）及以上；首次启动请允许通知权限（用于任务提醒和通知栏常驻）
 
 ## 功能
