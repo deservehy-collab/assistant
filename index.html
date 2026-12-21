@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<title>个人助手</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="desk">
+  <div class="phone" id="phone">
+    <main>
+
+      <section class="page is-active" id="page-today">
+        <div class="hero">
+          <div class="hero-top">
+            <button class="menu-btn" data-drawer aria-label="打开菜单"><svg viewBox="0 0 24 24"><path d="M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z"/></svg></button>
+            <span class="eyebrow" id="today-date"></span>
+            <button type="button" class="weather num" id="today-weather" aria-label="按当前位置更新天气" title="点一下按当前位置更新天气">天气 --</button>
+          </div>
+          <h1 id="greeting"></h1>
+          <p id="hero-sub"></p>
+          <button class="btn-primary" data-editor="note"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34a.9959.9959 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>写条笔记</button>
+        </div>
+
+        <div class="sprout-card">
+          <div>
+            <div class="label">今日进度</div>
+            <div class="ratio num" id="sprout-ratio"></div>
+            <div class="hint" id="sprout-hint"></div>
+          </div>
+          <svg class="sprout" viewBox="0 0 80 100" aria-hidden="true">
+            <path class="ground" d="M14 96H66"/>
+            <path class="stem" id="stem" d="M40 96V14"/>
+            <path class="leaf-shape l1" d="M40 78C29 78 22 70 22 60C33 60 40 67 40 78Z"/>
+            <path class="leaf-shape l2" d="M40 52C51 52 58 44 58 34C47 34 40 41 40 52Z"/>
+            <path class="leaf-shape l3" d="M40 16C32 12 32 3 40 0C48 3 48 12 40 16Z"/>
+          </svg>
+        </div>
+
+        <div class="section">
+          <div class="section-title"><h2 id="mini-title"></h2><button class="link" data-go="calendar">查看日历</button></div>
+          <div class="card mini">
+            <div class="cal-week"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span></div>
+            <div class="cal-grid" id="mini-grid"></div>
+          </div>
+        </div>
+
+        <div class="section">
+          <div class="section-title"><h2>今天的任务</h2><button class="link" data-go="tasks">全部任务</button></div>
+          <ul class="card" id="today-tasks"></ul>
+        </div>
+
+        <div class="section">
+          <div class="section-title"><h2>今天的日程</h2><button class="link" data-go="calendar">看日历</button></div>
+          <ul class="card" id="today-events"></ul>
+        </div>
+
+        <div class="section">
+          <div class="section-title"><h2>最近的日子</h2><button class="link" data-go="countdown">全部</button></div>
+          <div class="card" id="today-next"></div>
+        </div>
+      </section>
+
+      <section class="page" id="page-notes">
+        <div class="page-head has-menu"><button class="menu-btn" data-drawer aria-label="打开菜单"><svg viewBox="0 0 24 24"><path d="M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z"/></svg></button><h1>笔记</h1></div>
+        <div class="search-bar"><input id="note-search" type="search" placeholder="搜笔记内容" aria-label="搜索笔记"></div>
+        <div id="note-list"></div>
+      </section>
+
+      <section class="page" id="page-tasks">
+        <div class="page-head has-menu"><button class="menu-btn" data-drawer aria-label="打开菜单"><svg viewBox="0 0 24 24"><path d="M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z"/></svg></button><h1>任务</h1></div>
+        <div id="task-list"></div>
+      </section>
+
+      <section class="page" id="page-tools">
+        <div class="page-head has-menu"><button class="menu-btn" data-drawer aria-label="打开菜单"><svg viewBox="0 0 24 24"><path d="M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z"/></svg></button><h1>工具</h1></div>
+        <div class="tool-grid" id="tool-grid">
+          <button class="tool-tile" type="button" data-tool="link">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.9 12c0-1.71 1.39-3.1 3.1-3.1h4V7H7c-2.76 0-5 2.24-5 5s2.24 5 5 5h4v-1.9H7c-1.71 0-3.1-1.39-3.1-3.1zM8 13h8v-2H8v2zm9-6h-4v1.9h4c1.71 0 3.1 1.39 3.1 3.1s-1.39 3.1-3.1 3.1h-4V17h4c2.76 0 5-2.24 5-5s-2.24-5-5-5z"/></svg>
+            <b>链接收件箱</b>
+          </button>
+          <button class="tool-tile" type="button" data-tool="watermark">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 10.5V7c0-.55-.45-1-1-1H4c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h12c.55 0 1-.45 1-1v-3.5l4 4v-11l-4 4z"/></svg>
+            <b>视频去水印</b>
+          </button>
+          <button class="tool-tile" type="button" data-tool="image">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/></svg>
+            <b>图片去水印</b>
+          </button>
+        </div>
+        <section class="tool-panel" id="tool-panel" hidden>
+          <div class="tool-head"><button class="back-btn" type="button" id="tool-back">返回</button><h2 id="tool-name"></h2></div>
+          <p class="tool-desc" id="tool-desc"></p>
+          <div data-tool-body="link">
+            <div class="link-mode" id="link-mode">
+              <button class="lm-btn is-active" type="button" data-mode="link">提取链接</button>
+              <button class="lm-btn" type="button" data-mode="text">提取文案</button>
+            </div>
+            <textarea class="tool-area" id="link-in" rows="6" aria-label="分享文案" placeholder="粘贴一条分享文案或链接，例如：3.28 复制打开抖音，看看…… https://v.douyin.com/xxxx/"></textarea>
+            <div class="tool-actions">
+              <button class="btn-primary" type="button" id="link-run">提取链接</button>
+              <button class="tool-mini" type="button" id="link-paste">粘贴</button>
+              <button class="tool-mini" type="button" id="link-clear">清空</button>
+            </div>
+            <div class="tool-out" id="link-out"></div>
+          </div>
+          <div data-tool-body="watermark" hidden>
+            <textarea class="tool-area" id="wm-in" rows="5" aria-label="视频链接" placeholder="粘贴抖音或 B 站的作品链接，例如 https://www.bilibili.com/video/BVxxxx"></textarea>
+            <div class="tool-actions">
+              <button class="btn-primary" type="button" id="wm-run">去水印</button>
+              <button class="tool-mini" type="button" id="wm-paste">粘贴</button>
+              <button class="tool-mini" type="button" id="wm-clear">清空</button>
+            </div>
+            <div class="tool-out" id="wm-out"></div>
+          </div>
+          <div data-tool-body="image" hidden>
+            <textarea class="tool-area" id="img-in" rows="5" aria-label="图文链接" placeholder="粘贴抖音图文作品的分享链接，例如 https://www.douyin.com/note/xxxx"></textarea>
+            <div class="tool-actions">
+              <button class="btn-primary" type="button" id="img-run">去水印</button>
+              <button class="tool-mini" type="button" id="img-paste">粘贴</button>
+              <button class="tool-mini" type="button" id="img-clear">清空</button>
+            </div>
+            <div class="tool-out" id="img-out"></div>
+          </div>
+        </section>
+      </section>
+
+      <section class="page" id="page-calendar">
+        <div class="page-head"><button class="back-btn" data-go="today">返回</button><h1>日历</h1></div>
+        <div class="seg">
+          <button class="seg-btn is-active" data-view="calendar">日历</button>
+          <button class="seg-btn" data-view="countdown">倒数日</button>
+        </div>
+        <div id="view-calendar">
+        <div class="cal-head">
+          <button class="cal-nav" id="cal-prev" aria-label="上个月"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button>
+          <h2 class="num" id="cal-title"></h2>
+          <button class="cal-nav" id="cal-next" aria-label="下个月"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button>
+        </div>
+        <div class="cal-week"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span></div>
+        <div class="cal-grid" id="cal-grid"></div>
+        <div class="day-title"><h2 id="day-title"></h2><span class="day-actions"><button class="link" id="day-add-event">加日程</button><button class="link" id="day-add">加任务</button></span></div>
+        <ul class="card" id="day-items"></ul>
+        </div>
+        <div id="view-countdown" hidden>
+          <ul id="countdown-list"></ul>
+        </div>
+      </section>
+
+    </main>
+
+    <button class="fab is-hidden" id="fab">
+      <svg viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg><span id="fab-label"></span>
+    </button>
+
+    <nav class="tabs" aria-label="主导航">
+      <button class="tab is-active" data-page="today">
+        <svg viewBox="0 0 24 24"><path d="M19 3h-1V1h-2v2H8V1H6v2H5c-1.11 0-1.99.9-1.99 2L3 19c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H5V8h14v11zM7 10h5v5H7z"/></svg>今天
+      </button>
+      <button class="tab" data-page="tasks">
+        <svg viewBox="0 0 24 24"><path d="M16.59 7.58L10 14.17l-3.59-3.58L5 12l5 5 8-8zM12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8z"/></svg>任务
+      </button>
+      <button class="tab" data-page="notes">
+        <svg viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34a.9959.9959 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>笔记
+      </button>
+      <button class="tab" data-page="tools">
+        <svg viewBox="0 0 24 24"><path d="M22.7 19l-9.1-9.1c.9-2.3.4-5-1.5-6.9-2-2-5-2.4-7.4-1.3L9 6 6 9 1.6 4.7C.4 7.1.9 10.1 2.9 12.1c1.9 1.9 4.6 2.4 6.9 1.5l9.1 9.1c.4.4 1 .4 1.4 0l2.3-2.3c.4-.4.4-1 .1-1.4z"/></svg>工具
+      </button>
+    </nav>
+
+    <div class="backdrop" id="backdrop"></div>
+
+    <aside class="drawer" aria-label="菜单">
+      <div class="drawer-head">
+        <div><h2>个人助手</h2></div>
+        <button class="icon-btn" id="drawer-close" aria-label="关闭菜单"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      </div>
+      <div class="drawer-label">提醒</div>
+      <div class="drawer-item"><span>任务到点提醒</span><button class="switch is-on" role="switch" aria-checked="true" aria-label="任务到点提醒" data-setting="taskRemind"></button></div>
+      <div class="drawer-item"><span>通知栏常驻今日任务</span><button class="switch is-on" role="switch" aria-checked="true" aria-label="通知栏常驻今日任务" data-setting="pinnedStatus"></button></div>
+      <div class="drawer-item"><span>倒数日提前一天提醒</span><button class="switch" role="switch" aria-checked="false" aria-label="倒数日提前一天提醒" data-setting="countdownRemind"></button></div>
+      <div class="drawer-label">日历与天气</div>
+      <div class="drawer-item"><span>显示节日和放假安排</span><button class="switch is-on" role="switch" aria-checked="true" aria-label="显示节日和放假安排" data-setting="showHoliday"></button></div>
+      <button class="drawer-item" id="locate-btn"><span>按当前位置更新天气</span><small id="locate-city">--</small></button>
+      <div class="drawer-label">数据</div>
+      <button class="drawer-item" id="export-btn"><span>备份到文件</span><span class="chev">›</span></button>
+      <button class="drawer-item" id="restore-btn"><span>从备份恢复</span><span class="chev">›</span></button>
+      <div class="drawer-label">关于</div>
+      <div class="drawer-item"><span>版本</span><small>2026.12.20</small></div>
+    </aside>
+
+    <section class="editor" id="editor" aria-hidden="true" aria-label="编辑" inert>
+      <header class="ed-bar">
+        <button type="button" class="ed-icon" id="ed-back" aria-label="返回"><svg viewBox="0 0 24 24"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg></button>
+        <span class="ed-spacer"></span>
+        <button type="button" class="ed-del" id="ed-delete" aria-label="删除" hidden><svg viewBox="0 0 24 24"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg><span>再点一次</span></button>
+        <button type="submit" class="ed-save" id="ed-save" form="ed-form">保存</button>
+      </header>
+      <form id="ed-form" class="ed-form">
+        <div id="ed-fields" class="ed-fields"></div>
+      </form>
+    </section>
+
+    <div class="toast" id="toast" role="status"><span class="toast-ico"></span><span class="toast-msg"></span></div>
+    <input type="file" id="restore-file" accept=".json,application/json">
+  </div>
+</div>
+<script src="vendor/lunar.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

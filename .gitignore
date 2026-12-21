@@ -1,0 +1,17 @@
+# 构建产物
+android/build/
+android/out/
+android/debug.keystore
+
+# 本地草稿与临时文件
+.screenshots/
+.trae-html-share-packages/
+sketch.html
+sketch3.html
+base.apk
+能力清单.txt
+
+# 系统与日志
+.DS_Store
+Thumbs.db
+*.log

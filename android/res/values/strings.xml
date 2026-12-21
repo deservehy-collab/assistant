@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">个人助手</string>
+    <string name="channel_name">提醒</string>
+    <string name="channel_desc">任务和倒数日提醒</string>
+    <string name="choose_backup">选择备份文件</string>
+</resources>
