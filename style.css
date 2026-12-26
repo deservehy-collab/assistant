@@ -149,7 +149,7 @@ main{flex:1;min-height:0;position:relative}
 .task.is-done .check svg{opacity:1;transform:scale(1)}
 .task.is-done .task-title{color:#80868B;text-decoration:line-through;text-decoration-color:#BDC1C6;font-weight:400}
 .task-body{flex:1;min-width:0;display:flex;flex-direction:column;text-align:left}
-.task-title{font-size:15px;line-height:1.4;font-weight:500;letter-spacing:-.01em;white-space:pre-wrap;overflow-wrap:anywhere}
+.task-title{font-size:15px;line-height:1.4;font-weight:500;letter-spacing:-.01em;white-space:pre-wrap;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .meta{font-size:12px;color:var(--muted);margin-top:2px}
 
 .event{display:flex;gap:14px;padding:12px 16px;align-items:baseline}
@@ -338,7 +338,7 @@ select.ed-control{-webkit-appearance:none;appearance:none;text-align-last:right;
 .note{position:relative;display:block;width:100%;text-align:left;padding:0}
 .note + .note{margin-top:12px}
 .note-body{display:block;width:100%;text-align:left;padding:14px 48px 14px 16px}
-.note-text{font-size:15px;line-height:1.65;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.note-text{font-size:15px;line-height:1.65;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
 
 /* ---------- 工具页 ---------- */
 .tool-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
@@ -461,3 +461,16 @@ body.is-reordering .miss-btn{pointer-events:none}
 .del-btn:active{transform:scale(.9)}
 .del-btn.is-armed{color:var(--danger);background:var(--danger-soft)}
 body.is-reordering .del-btn{pointer-events:none}
+.trash-title-row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.trash-clear{font-size:14px}
+.trash-clear.is-armed{color:var(--danger)}
+.trash-clear[hidden]{display:none}
+.trash-count{margin-right:8px;font-size:12px;color:var(--muted)}
+.trash-count:empty{display:none}
+.trash-item{display:flex;align-items:center;gap:8px;padding:12px 16px}
+.trash-item + .trash-item{box-shadow:inset 0 1px 0 var(--rowline)}
+.trash-body{flex:1;min-width:0;display:flex;flex-direction:column}
+.trash-title{font-size:15px;line-height:1.4;font-weight:500;letter-spacing:-.01em;white-space:pre-wrap;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.trash-btn{flex:none;padding:6px 10px;border-radius:999px;font-size:13px;font-weight:500;color:var(--blue-strong);background:var(--blue-soft);transition:background .15s ease}
+.trash-btn:active{transform:scale(.95)}
+.trash-btn.is-danger{color:var(--danger);background:var(--danger-soft)}

@@ -149,6 +149,14 @@
         </div>
       </section>
 
+      <section class="page" id="page-trash">
+        <div class="page-head">
+          <button class="back-btn" id="trash-back">返回</button>
+          <div class="trash-title-row"><h1>回收站</h1><button class="link trash-clear" id="trash-clear" type="button">清空</button></div>
+        </div>
+        <div id="trash-list"></div>
+      </section>
+
     </main>
 
     <button class="fab is-hidden" id="fab">
@@ -185,10 +193,11 @@
       <div class="drawer-item"><span>显示节日和放假安排</span><button class="switch is-on" role="switch" aria-checked="true" aria-label="显示节日和放假安排" data-setting="showHoliday"></button></div>
       <button class="drawer-item" id="locate-btn"><span>按当前位置更新天气</span><small id="locate-city">--</small></button>
       <div class="drawer-label">数据</div>
+      <button class="drawer-item" id="trash-btn"><span>回收站</span><span><span class="trash-count" id="trash-count"></span><span class="chev">›</span></span></button>
       <button class="drawer-item" id="export-btn"><span>备份到文件</span><span class="chev">›</span></button>
       <button class="drawer-item" id="restore-btn"><span>从备份恢复</span><span class="chev">›</span></button>
       <div class="drawer-label">关于</div>
-      <div class="drawer-item"><span>版本</span><small>2026.12.20</small></div>
+      <div class="drawer-item"><span>版本</span><small>2026.12.26</small></div>
     </aside>
 
     <section class="editor" id="editor" aria-hidden="true" aria-label="编辑" inert>

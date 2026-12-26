@@ -24,7 +24,7 @@ const phone = $('#phone');
 /* ---------- 保存 ---------- */
 const KEY = 'pa.data.v1';
 const defaults = () => ({
-  tasks: [], events: [], notes: [], countdown: [],
+  tasks: [], events: [], notes: [], countdown: [], trash: [],
   settings: { taskRemind: true, countdownRemind: false, showHoliday: true, pinnedStatus: true },
   cache: { weather: null, holiday: {} },
 });
@@ -43,6 +43,7 @@ function loadState() {
       events: Array.isArray(j.events) ? j.events : [],
       notes: Array.isArray(j.notes) ? j.notes : [],
       countdown: Array.isArray(j.countdown) ? j.countdown : [],
+      trash: Array.isArray(j.trash) ? j.trash : [],
       settings,
       cache,
     };
@@ -270,7 +271,7 @@ function renderToday() {
   $('#today-date').textContent = mdw(today);
   renderWeather();
 
-  const list = state.tasks.filter(t => t.date === TODAY);
+  const list = state.tasks.filter(t => t.date === TODAY).sort((a, b) => taskOrd(a) - taskOrd(b));
   const done = list.filter(t => t.done).length;
   const open = list.length - done;
   const next = allCountdowns()[0];
@@ -562,13 +563,19 @@ function paintWm() {
     let extra = '';
     if (st.status === 'ok' && st.data) {
       const d = st.data;
-      const direct = d.video || (d.images && d.images[0]) || '';
-      const name = ((d.title || '视频').replace(/[\\/:*?"<>|]/g, '_').trim().slice(0, 50) || '视频') + (d.video ? '.mp4' : '.jpg');
-      extra = `<div class="tool-res">
-        ${d.title ? `<div class="tool-res-title">${esc(d.title)}</div>` : ''}
-        <div class="tool-res-url">${esc(direct)}</div>
-        <div class="tool-actions"><button class="tool-mini" type="button" data-act="dl" data-v="${esc(direct)}" data-name="${esc(name)}" data-ref="${esc(d.referer || '')}" data-ua="${esc(d.ua || '')}">下载</button><button class="tool-mini" type="button" data-act="copy" data-v="${esc(direct)}">复制直链</button></div>
-      </div>`;
+      if (!d.video && d.images && d.images.length) {
+        extra = '<div class="tool-res is-err">这是图文作品，没有视频，请改用「图片去水印」</div>';
+      } else if (!d.video) {
+        extra = '<div class="tool-res is-err">没有解析到视频直链</div>';
+      } else {
+        const direct = d.video;
+        const name = ((d.title || '视频').replace(/[\\/:*?"<>|]/g, '_').trim().slice(0, 50) || '视频') + '.mp4';
+        extra = `<div class="tool-res">
+          ${d.title ? `<div class="tool-res-title">${esc(d.title)}</div>` : ''}
+          <div class="tool-res-url">${esc(direct)}</div>
+          <div class="tool-actions"><button class="tool-mini" type="button" data-act="dl" data-v="${esc(direct)}" data-name="${esc(name)}" data-ref="${esc(d.referer || '')}" data-ua="${esc(d.ua || '')}">下载</button><button class="tool-mini" type="button" data-act="copy" data-v="${esc(direct)}">复制直链</button></div>
+        </div>`;
+      }
     } else if (st.status === 'err') {
       extra = `<div class="tool-res is-err">${esc(st.msg || '解析失败')}</div>`;
     }
@@ -608,7 +615,7 @@ function addToolTask(text) {
 }
 
 /* ---------- 导航 ---------- */
-const pages = Object.fromEntries(['today', 'notes', 'tasks', 'calendar', 'tools'].map(k => [k, $('#page-' + k)]));
+const pages = Object.fromEntries(['today', 'notes', 'tasks', 'calendar', 'tools', 'trash'].map(k => [k, $('#page-' + k)]));
 let current = 'today';
 let selected = today;
 let view = new Date(today.getFullYear(), today.getMonth(), 1);
@@ -755,6 +762,65 @@ function syncReminders() {
     window.PAApp.setAlarms(JSON.stringify(reminderList().map(r => ({ id: r.id, title: r.title, body: r.body, at: r.at, repeat: r.repeat || 'none' }))));
   } catch (e) {}
 }
+/* ---------- 回收站 ---------- */
+const TRASH_TTL = 7 * DAY;
+let trashFrom = 'today';
+let trashClearTimer;
+function purgeTrash() {
+  if (!Array.isArray(state.trash)) state.trash = [];
+  const now = Date.now();
+  const next = state.trash.filter(x => x && x.item && x.at + TRASH_TTL > now);
+  if (next.length !== state.trash.length) { state.trash = next; save(); }
+}
+function toTrash(kind, item) {
+  purgeTrash();
+  state.trash.unshift({ id: uid('r'), kind, item: JSON.parse(JSON.stringify(item)), at: Date.now() });
+}
+function trashItem(x) {
+  const left = Math.max(1, Math.ceil((x.at + TRASH_TTL - Date.now()) / DAY));
+  const isTask = x.kind === 'task';
+  const title = isTask ? x.item.title : x.item.text;
+  return `<li class="trash-item">
+    <div class="trash-body"><span class="trash-title">${esc(title)}</span><span class="meta num">${isTask ? '任务' : '笔记'} · 剩 ${left} 天</span></div>
+    <button class="trash-btn" type="button" data-restore="${x.id}">恢复</button>
+    <button class="trash-btn is-danger" type="button" data-purge="${x.id}">彻底删除</button>
+  </li>`;
+}
+function renderTrash() {
+  purgeTrash();
+  const list = state.trash.slice().sort((a, b) => b.at - a.at);
+  $('#trash-count').textContent = list.length ? String(list.length) : '';
+  $('#trash-clear').hidden = !list.length;
+  $('#trash-list').innerHTML = list.length ? `<ul class="card">${list.map(trashItem).join('')}</ul>` : '<div class="empty">回收站是空的</div>';
+}
+function resetTrashClear() {
+  clearTimeout(trashClearTimer);
+  const btn = $('#trash-clear');
+  btn.classList.remove('is-armed');
+  btn.textContent = '清空';
+}
+$('#trash-btn').addEventListener('click', () => {
+  closeDrawer();
+  if (current !== 'trash') trashFrom = current;
+  show('trash');
+});
+$('#trash-back').addEventListener('click', () => show(isPage(trashFrom) && trashFrom !== 'trash' ? trashFrom : 'today'));
+$('#trash-clear').addEventListener('click', () => {
+  const btn = $('#trash-clear');
+  if (!state.trash.length) return;
+  if (!btn.classList.contains('is-armed')) {
+    btn.classList.add('is-armed');
+    btn.textContent = '再点一次清空';
+    clearTimeout(trashClearTimer);
+    trashClearTimer = setTimeout(resetTrashClear, 3000);
+    return;
+  }
+  resetTrashClear();
+  state.trash = [];
+  save();
+  renderTrash();
+  toast('已清空回收站');
+});
 setInterval(() => {
   if (window.PAApp) return;
   const now = Date.now();
@@ -871,6 +937,30 @@ document.addEventListener('click', e => {
     if (item) openEditor(entry.dataset.open, TODAY, item, 'edit');
     return;
   }
+  const restore = e.target.closest('[data-restore]');
+  if (restore) {
+    const i = state.trash.findIndex(x => x.id === restore.dataset.restore);
+    if (i >= 0) {
+      const x = state.trash.splice(i, 1)[0];
+      (x.kind === 'task' ? state.tasks : state.notes).push(x.item);
+      save();
+      renderAll();
+      syncReminders();
+      toast('已恢复');
+    }
+    return;
+  }
+  const purge = e.target.closest('[data-purge]');
+  if (purge) {
+    const i = state.trash.findIndex(x => x.id === purge.dataset.purge);
+    if (i >= 0) {
+      state.trash.splice(i, 1);
+      save();
+      renderTrash();
+      toast('已彻底删除');
+    }
+    return;
+  }
   const del = e.target.closest('[data-del]');
   if (del) {
     const idx = state.tasks.findIndex(x => String(x.id) === del.dataset.del);
@@ -885,7 +975,8 @@ document.addEventListener('click', e => {
       }, 3000);
       return;
     }
-    state.tasks.splice(idx, 1);
+    const removed = state.tasks.splice(idx, 1)[0];
+    toTrash('task', removed);
     save();
     renderAll();
     syncReminders();
@@ -1040,6 +1131,7 @@ function saveDragOrderFor(kind, block) {
       if (t) t.ord = i;
     });
     save();
+    renderToday();
   } else {
     let i = 0;
     document.querySelectorAll('#note-list .note-block .note').forEach(card => {
@@ -1125,6 +1217,7 @@ $('#ed-delete').addEventListener('click', () => {
   clearTimeout(deleteTimer);
   const { kind, item } = editorState;
   LISTS[kind].splice(LISTS[kind].indexOf(item), 1);
+  if (kind === 'task' || kind === 'note') toTrash(kind, item);
   save();
   closeEditor();
   renderAll();
@@ -1340,7 +1433,7 @@ $('#img-out').addEventListener('click', e => {
 });
 
 /* ---------- 启动 ---------- */
-const renderAll = () => { renderToday(); renderNotes(); renderTasks(); renderMini(); renderCalendar(); renderCountdown(); };
+const renderAll = () => { renderToday(); renderNotes(); renderTasks(); renderMini(); renderCalendar(); renderCountdown(); renderTrash(); };
 applySettings();
 renderAll();
 setView('calendar');
@@ -1355,7 +1448,7 @@ loadHoliday(today.getFullYear());
 if (today.getMonth() >= 10) loadHoliday(today.getFullYear() + 1);
 syncReminders();
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden) { updateWeather(false); syncPinned(); }
+  if (!document.hidden) { updateWeather(false); syncPinned(); renderTrash(); }
 });
 
 window.__pa = { state, settings, renderAll, reminderList };
