@@ -5,8 +5,11 @@ import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
+import java.net.ConnectException;
 import java.net.HttpURLConnection;
+import java.net.SocketTimeoutException;
 import java.net.URL;
+import java.net.UnknownHostException;
 import java.nio.charset.StandardCharsets;
 import java.util.Iterator;
 import java.util.regex.Matcher;
@@ -30,6 +33,10 @@ final class LinkParser {
             if (u.contains("douyin.com") || u.contains("iesdouyin.com")) return parseDouyin(u);
             if (u.contains("bilibili.com") || u.contains("b23.tv")) return parseBilibili(u);
             return err("只支持抖音和 B 站链接");
+        } catch (SocketTimeoutException e) {
+            return err("请求超时，请检查网络后重试");
+        } catch (UnknownHostException | ConnectException e) {
+            return err("网络连接失败，请检查网络");
         } catch (Exception e) {
             return err(e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
         }
@@ -49,8 +56,14 @@ final class LinkParser {
         if (id == null || id.isEmpty()) return err("没能从抖音链接里识别出作品 id");
 
         Resp r = get("https://www.iesdouyin.com/share/video/" + id + "/", UA_MOBILE, null);
+        if (r.code == 403 || r.code == 429) return err("抖音触发风控或限流（HTTP " + r.code + "），稍后再试");
         Matcher m = Pattern.compile("window\\._ROUTER_DATA\\s*=\\s*(\\{[\\s\\S]*?\\})\\s*;?\\s*</script>").matcher(r.body);
-        if (!m.find()) return err("抖音分享页结构变了，没找到 _ROUTER_DATA");
+        if (!m.find()) {
+            Resp r2 = get("https://www.iesdouyin.com/share/note/" + id + "/", UA_MOBILE, null);
+            if (r2.code == 403 || r2.code == 429) return err("抖音触发风控或限流（HTTP " + r2.code + "），稍后再试");
+            m = Pattern.compile("window\\._ROUTER_DATA\\s*=\\s*(\\{[\\s\\S]*?\\})\\s*;?\\s*</script>").matcher(r2.body);
+            if (!m.find()) return err("抖音分享页结构变了或触发验证，暂时无法解析");
+        }
 
         JSONObject ld = new JSONObject(m.group(1)).optJSONObject("loaderData");
         JSONObject item = null;
@@ -128,7 +141,12 @@ final class LinkParser {
         }
         if (bvid == null || bvid.isEmpty()) return err("没能从 B 站链接里识别出 BV 号");
 
-        JSONObject view = new JSONObject(get("https://api.bilibili.com/x/web-interface/view?bvid=" + bvid, UA_DESKTOP, BILI_REF).body);
+        Resp viewResp = get("https://api.bilibili.com/x/web-interface/view?bvid=" + bvid, UA_DESKTOP, BILI_REF);
+        if (viewResp.code == 412 || viewResp.code == 429) return err("B 站触发风控限流（HTTP " + viewResp.code + "），稍后再试");
+        if (viewResp.code >= 400) return err("B 站接口返回 HTTP " + viewResp.code);
+        JSONObject view;
+        try { view = new JSONObject(viewResp.body); }
+        catch (Exception e) { return err("B 站返回数据异常，稍后再试"); }
         if (view.optInt("code", -1) != 0) {
             return err("取视频信息失败：" + view.optString("message", "code " + view.optInt("code")));
         }
@@ -149,8 +167,13 @@ final class LinkParser {
         }
         String cid = page != null ? page.optString("cid", d.optString("cid")) : d.optString("cid");
 
-        JSONObject play = new JSONObject(get("https://api.bilibili.com/x/player/playurl?bvid=" + bvid
-                + "&cid=" + cid + "&qn=64&fnval=0&fnver=0&fourk=1", UA_DESKTOP, BILI_REF).body);
+        Resp playResp = get("https://api.bilibili.com/x/player/playurl?bvid=" + bvid
+                + "&cid=" + cid + "&qn=64&fnval=0&fnver=0&fourk=1", UA_DESKTOP, BILI_REF);
+        if (playResp.code == 412 || playResp.code == 429) return err("B 站触发风控限流（HTTP " + playResp.code + "），稍后再试");
+        if (playResp.code >= 400) return err("B 站播放接口返回 HTTP " + playResp.code);
+        JSONObject play;
+        try { play = new JSONObject(playResp.body); }
+        catch (Exception e) { return err("B 站播放数据异常，稍后再试"); }
         if (play.optInt("code", -1) != 0) {
             return err("取播放地址失败：" + play.optString("message", "code " + play.optInt("code")));
         }
@@ -179,26 +202,31 @@ final class LinkParser {
     /* ---------------- 工具 ---------------- */
 
     private static final class Resp {
+        int code;
         String url;
         String body;
     }
 
     private static Resp get(String url, String ua, String referer) throws Exception {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
-        c.setInstanceFollowRedirects(true);
-        c.setConnectTimeout(15000);
-        c.setReadTimeout(30000);
-        c.setRequestProperty("User-Agent", ua);
-        if (referer != null) {
-            c.setRequestProperty("Referer", referer);
-            c.setRequestProperty("Origin", referer);
+        try {
+            c.setInstanceFollowRedirects(true);
+            c.setConnectTimeout(15000);
+            c.setReadTimeout(25000);
+            c.setRequestProperty("User-Agent", ua);
+            if (referer != null) {
+                c.setRequestProperty("Referer", referer);
+                c.setRequestProperty("Origin", referer);
+            }
+            int code = c.getResponseCode();
+            Resp r = new Resp();
+            r.code = code;
+            r.url = c.getURL().toString();
+            r.body = readAll(code >= 400 ? c.getErrorStream() : c.getInputStream());
+            return r;
+        } finally {
+            c.disconnect();
         }
-        int code = c.getResponseCode();
-        Resp r = new Resp();
-        r.url = c.getURL().toString();
-        r.body = readAll(code >= 400 ? c.getErrorStream() : c.getInputStream());
-        c.disconnect();
-        return r;
     }
 
     private static String readAll(InputStream in) throws Exception {

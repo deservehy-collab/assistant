@@ -23,7 +23,7 @@
   --font-num:"Roboto","Segoe UI","Helvetica Neue",Arial,sans-serif;
 }
 *{box-sizing:border-box;margin:0;padding:0}
-html,body{height:100%}
+html,body{width:100%;height:100%;overflow:hidden;overscroll-behavior:none}
 body{
   font-family:var(--font-body);
   color:var(--ink);
@@ -31,17 +31,19 @@ body{
   font-size:15px;
   line-height:1.5;
   -webkit-font-smoothing:antialiased;
+  -webkit-text-size-adjust:100%;
+  touch-action:manipulation;
 }
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 ul{list-style:none}
 .num{font-family:var(--font-num);font-variant-numeric:tabular-nums}
 
-.desk{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px}
+.desk{width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;overflow:hidden}
 .phone{
   position:relative;
   width:min(390px,100%);
-  height:min(844px,calc(100dvh - 72px));
+  height:min(844px,calc(100% - 24px));
   display:flex;flex-direction:column;
   background:#FFFFFF;
   border-radius:34px;
@@ -50,13 +52,15 @@ ul{list-style:none}
 }
 .desk-note{font-size:13px;color:var(--muted)}
 @media (max-width:480px){
+  body{background:#FFFFFF}
   .desk{padding:0}
-  .phone{width:100%;height:100dvh;border-radius:0;box-shadow:none}
+  .phone{width:100%;height:100%;border-radius:0;box-shadow:none}
   .desk-note{display:none}
 }
 
-main{flex:1;min-height:0;position:relative}
-.page{display:none;height:100%;overflow-y:auto;padding:16px 20px 24px;scrollbar-width:none;background:#fff}
+main{flex:1;min-height:0;position:relative;overflow:hidden}
+.page{display:none;height:100%;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:16px 20px 24px;scrollbar-width:none;background:#fff}
+#page-tasks,#page-notes{padding-bottom:92px}
 .page::-webkit-scrollbar{display:none}
 .page.is-active{display:block}
 @media (prefers-reduced-motion:no-preference){

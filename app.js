@@ -209,7 +209,7 @@ function relDay(dateISO) {
   return mdw(parseISO(dateISO));
 }
 const REPEAT_LABEL = { daily: '每天', workdays: '工作日', weekly: '每周', monthly: '每月' };
-const taskMeta = t => (t.time ? `${relDay(t.date)} ${t.time}` : relDay(t.date)) + (REPEAT_LABEL[t.repeat] ? ` · ${REPEAT_LABEL[t.repeat]}` : '');
+const taskMeta = t => [t.time || '', REPEAT_LABEL[t.repeat] || ''].filter(Boolean).join(' · ');
 function nextRepeatDate(d, repeat) {
   if (repeat === 'daily') return addDays(d, 1);
   if (repeat === 'weekly') return addDays(d, 7);
@@ -243,10 +243,12 @@ const pinBtn = (kind, item) => `<button class="pin-btn${item.pinned ? ' is-on' :
 const missBtn = t => `<button class="miss-btn" data-miss="${t.id}" aria-label="标记没完成 ${esc(t.title)}"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6.4 5 12 10.6 17.6 5 19 6.4 13.4 12 19 17.6 17.6 19 12 13.4 6.4 19 5 17.6 10.6 12 5 6.4z"/></svg></button>`;
 const delBtn = t => `<button class="del-btn" data-del="${t.id}" aria-label="删除 ${esc(t.title)}"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg></button>`;
 const taskItem = (t, opts) => {
+  const meta = taskMeta(t);
+  const metaHtml = meta ? `<span class="meta num">${meta}</span>` : '';
   if (opts && opts.old && !t.done) {
     return `
   <li class="task is-old${t.missed ? ' is-missed' : ''}">
-    <button class="task-body" data-open="task" data-id="${t.id}"><span class="task-title">${esc(t.title)}</span><span class="meta num">${taskMeta(t)}</span></button>
+    <button class="task-body" data-open="task" data-id="${t.id}"><span class="task-title">${esc(t.title)}</span>${metaHtml}</button>
     ${delBtn(t)}
   </li>`;
   }
@@ -255,7 +257,7 @@ const taskItem = (t, opts) => {
     <button class="check" data-id="${t.id}" aria-pressed="${t.done}" aria-label="${t.missed ? '改回未处理' : t.done ? '取消完成' : '完成'} ${esc(t.title)}">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${t.missed ? 2.2 : 3}" stroke-linecap="round" stroke-linejoin="round">${t.missed ? '<path d="M7 7l10 10M17 7L7 17"/>' : '<path d="M5 12.5l4.5 4.5L19 7"/>'}</svg>
     </button>
-    <button class="task-body" data-open="task" data-id="${t.id}"><span class="task-title">${esc(t.title)}</span><span class="meta num">${taskMeta(t)}</span></button>
+    <button class="task-body" data-open="task" data-id="${t.id}"><span class="task-title">${esc(t.title)}</span>${metaHtml}</button>
     ${!t.done && !t.missed && (!t.repeat || t.repeat === 'none') && t.date >= TODAY ? missBtn(t) : ''}
   </li>`;
 };
@@ -333,11 +335,19 @@ function renderNotes() {
   $('#note-list').innerHTML = html;
 }
 
+function taskDateCmp(a, b) {
+  if (a.date === b.date) return taskOrd(a) - taskOrd(b);
+  const ra = a.date === TODAY ? 0 : a.date > TODAY ? 1 : 2;
+  const rb = b.date === TODAY ? 0 : b.date > TODAY ? 1 : 2;
+  if (ra !== rb) return ra - rb;
+  return ra === 1 ? a.date.localeCompare(b.date) : b.date.localeCompare(a.date);
+}
+
 function renderTasks() {
   if (!state.tasks.length) { $('#task-list').innerHTML = '<div class="empty">还没有任务</div>'; return; }
   const groups = [];
   [...state.tasks]
-    .sort((a, b) => b.date.localeCompare(a.date) || taskOrd(a) - taskOrd(b))
+    .sort(taskDateCmp)
     .forEach(t => {
       const g = relDay(t.date);
       const last = groups[groups.length - 1];
@@ -390,7 +400,7 @@ function renderCalendar() {
   if (h) rows.push(`<li class="event"><span class="event-time">${h.rest ? '休' : '班'}</span><span class="event-title">${h.rest ? '放假' : '补班'}${h.name ? ' · ' + esc(h.name) : ''}</span></li>`);
   state.events.filter(e => e.date === key).sort((a, b) => (a.time || '').localeCompare(b.time || '')).forEach(e => rows.push(eventRow(e)));
   state.countdown.filter(c => c.date === key).forEach(c => rows.push(`<li><button class="event" data-open="countdown" data-id="${c.id}"><span class="event-time">倒数日</span><span class="event-title">${esc(c.title)}</span></button></li>`));
-  state.tasks.filter(t => t.date === key).forEach(t => rows.push(taskItem(t)));
+  state.tasks.filter(t => t.date === key).sort((a, b) => taskOrd(a) - taskOrd(b)).forEach(t => rows.push(taskItem(t)));
   $('#day-items').innerHTML = rows.join('') || '<li class="empty">这一天还没有安排</li>';
 }
 
@@ -472,6 +482,18 @@ const parseState = new Map();
 const parsePending = new Map();
 let parseSeq = 0;
 
+function registerParse(cb, done, ms = 35000) {
+  const timer = setTimeout(() => {
+    if (!parsePending.has(cb)) return;
+    parsePending.delete(cb);
+    done({ ok: false, msg: '解析超时，请检查网络后重试' });
+  }, ms);
+  parsePending.set(cb, obj => {
+    clearTimeout(timer);
+    done(obj);
+  });
+}
+
 window.__paParse = (cb, json) => {
   const done = parsePending.get(cb);
   if (!done) return;
@@ -482,7 +504,13 @@ window.__paParse = (cb, json) => {
 };
 
 const dlPending = new Map();
+const dlProgress = new Map();
+window.__paDlProg = (cb, pct, received, total) => {
+  const fn = dlProgress.get(cb);
+  if (fn) fn(pct, received, total);
+};
 window.__paDl = (cb, msg) => {
+  dlProgress.delete(cb);
   const done = dlPending.get(cb);
   if (!done) return;
   dlPending.delete(cb);
@@ -531,7 +559,7 @@ function runLinkTool() {
   if (links.length && window.PAApp && typeof PAApp.parse === 'function') {
     $('#link-out').innerHTML = '<div class="tool-stat">正在获取文案…</div>';
     const cb = 't' + (++parseSeq);
-    parsePending.set(cb, obj => {
+    registerParse(cb, obj => {
       if (obj && obj.ok && obj.title && obj.title.trim()) renderCopy(obj.title.trim());
       else if (clean) renderCopy(clean);
       else renderCopy('', (obj && obj.msg) || '没能提取到文案');
@@ -589,7 +617,7 @@ function parseLink(link) {
   parseState.set(link, { status: 'loading' });
   paintWm();
   const cb = 'p' + (++parseSeq);
-  parsePending.set(cb, obj => {
+  registerParse(cb, obj => {
     if (obj && obj.ok) parseState.set(link, { status: 'ok', data: obj });
     else parseState.set(link, { status: 'err', msg: (obj && obj.msg) || '解析失败' });
     paintWm();
@@ -1039,7 +1067,7 @@ const dragPoint = e => {
 };
 function dragTarget(target) {
   if (!target || !target.closest || target.closest('.check, .pin-btn, .miss-btn, .del-btn')) return null;
-  return target.closest('#page-tasks .task') || target.closest('#page-notes .note');
+  return target.closest('#page-tasks .task, #today-tasks .task') || target.closest('#page-notes .note');
 }
 function clearHold() {
   clearTimeout(drag.timer);
@@ -1132,6 +1160,9 @@ function saveDragOrderFor(kind, block) {
     });
     save();
     renderToday();
+    renderTasks();
+    renderCalendar();
+    syncPinned();
   } else {
     let i = 0;
     document.querySelectorAll('#note-list .note-block .note').forEach(card => {
@@ -1325,12 +1356,32 @@ $('#wm-out').addEventListener('click', async e => {
   if (b.dataset.act === 'copy') toast(await copyText(val) ? '已复制' : '复制失败，请手动选择');
   else if (b.dataset.act === 'parse') parseLink(val);
   else if (b.dataset.act === 'dl') {
+    if (b.disabled) return;
     if (!window.PAApp || typeof PAApp.saveVideo !== 'function') { toast('当前环境不能下载'); return; }
     const cb = 'd' + (++parseSeq);
-    dlPending.set(cb, msg => toast(msg || '下载完成', 4000));
+    b.disabled = true;
+    b.textContent = '下载中…';
+    dlProgress.set(cb, (pct, received) => {
+      if (!b.isConnected) return;
+      if (pct >= 0) b.textContent = `下载中 ${pct}%`;
+      else if (received > 0) b.textContent = `下载中 ${(received / 1048576).toFixed(1)}MB`;
+    });
+    dlPending.set(cb, msg => {
+      if (b.isConnected) {
+        b.disabled = false;
+        b.textContent = msg === '下载完成' ? '已下载' : '重试下载';
+      }
+      toast(msg || '下载完成', 4000);
+    });
     toast('开始下载…');
     try { PAApp.saveVideo(val, b.dataset.name || '', b.dataset.ref || '', b.dataset.ua || '', cb); }
-    catch (e) { toast('调用失败：' + e.message); }
+    catch (e) {
+      dlProgress.delete(cb);
+      dlPending.delete(cb);
+      b.disabled = false;
+      b.textContent = '重试下载';
+      toast('调用失败：' + e.message);
+    }
   }
 });
 
@@ -1353,7 +1404,7 @@ function parseImgLink(link) {
   imgState = { status: 'loading', title: '', images: [], msg: '' };
   renderImg();
   const cb = 'i' + (++parseSeq);
-  parsePending.set(cb, obj => {
+  registerParse(cb, obj => {
     if (obj && obj.ok) {
       const imgs = obj.images || [];
       if (!imgs.length) imgState = { status: 'err', msg: '这条作品里没有图片（是视频，请用视频去水印）', title: '', images: [] };
@@ -1383,15 +1434,23 @@ function notifyDone(title, text) {
   }
 }
 
-async function saveAllImgs() {
+async function saveAllImgs(btn) {
   if (!imgState.images.length) return;
+  if (btn && btn.disabled) return;
+  const total = imgState.images.length;
+  if (btn) { btn.disabled = true; btn.textContent = `保存中 0/${total}…`; }
   const base = imgBaseName();
   toast('开始保存…');
   let ok = 0, fail = 0, lastErr = '';
-  for (let i = 0; i < imgState.images.length; i++) {
-    const name = imgState.images.length > 1 ? `${base}-${i + 1}` : base;
+  for (let i = 0; i < total; i++) {
+    if (btn && btn.isConnected) btn.textContent = `保存中 ${i + 1}/${total}…`;
+    const name = total > 1 ? `${base}-${i + 1}` : base;
     const msg = await saveImg(imgState.images[i], name);
     if (msg === '保存成功') ok++; else { fail++; lastErr = msg; }
+  }
+  if (btn && btn.isConnected) {
+    btn.disabled = false;
+    btn.textContent = fail ? '重试保存全部' : '保存全部到相册';
   }
   const finalMsg = fail ? `已保存 ${ok} 张，${fail} 张失败：${lastErr}` : (ok === 1 ? '保存成功' : `保存成功（${ok} 张）`);
   toast(finalMsg, 4000);
@@ -1419,13 +1478,19 @@ $('#img-clear').addEventListener('click', () => {
 });
 $('#img-out').addEventListener('click', e => {
   const b = e.target.closest('[data-act]');
-  if (!b) return;
-  if (b.dataset.act === 'saveAll') { saveAllImgs(); return; }
+  if (!b || b.disabled) return;
+  if (b.dataset.act === 'saveAll') { saveAllImgs(b); return; }
   if (b.dataset.act === 'saveOne') {
     const i = Number(b.dataset.i);
     const base = imgBaseName();
     const name = imgState.images.length > 1 ? `${base}-${i + 1}` : base;
+    b.disabled = true;
+    b.textContent = '保存中…';
     saveImg(imgState.images[i], name).then(m => {
+      if (b.isConnected) {
+        b.disabled = false;
+        b.textContent = m === '保存成功' ? '已保存' : '重试';
+      }
       toast(m, 4000);
       notifyDone(m === '保存成功' ? '图片保存完成' : '图片保存失败', m);
     });

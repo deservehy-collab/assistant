@@ -62,6 +62,8 @@ public class MainActivity extends Activity {
         webView = new WebView(this);
         webView.setBackgroundColor(0xFFFFFFFF);
         webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        webView.setHorizontalScrollBarEnabled(false);
+        webView.setVerticalScrollBarEnabled(false);
         setContentView(webView);
 
         WebSettings s = webView.getSettings();
@@ -70,7 +72,12 @@ public class MainActivity extends Activity {
         s.setGeolocationEnabled(true);
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(true);
+        s.setUseWideViewPort(true);
+        s.setLoadWithOverviewMode(true);
         s.setSupportZoom(false);
+        s.setBuiltInZoomControls(false);
+        s.setDisplayZoomControls(false);
+        s.setTextZoom(100);
         s.setMediaPlaybackRequiresUserGesture(true);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         WebView.setWebContentsDebuggingEnabled(true);
@@ -424,6 +431,22 @@ public class MainActivity extends Activity {
         });
     }
 
+    private void replyDlProgress(final String cb, final int pct, final long received, final long total) {
+        final String js = "window.__paDlProg&&window.__paDlProg(" + jsStr(cb) + "," + pct + "," + received + "," + total + ")";
+        runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                webView.evaluateJavascript(js, null);
+            }
+        });
+    }
+
+    private static String friendlyNetErr(Exception e) {
+        if (e instanceof java.net.SocketTimeoutException) return "网络超时，请重试";
+        if (e instanceof java.net.UnknownHostException || e instanceof java.net.ConnectException) return "网络连接失败，请检查网络";
+        return e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+    }
+
     private class Bridge {
         @JavascriptInterface
         public void setAlarms(String json) {
@@ -468,7 +491,7 @@ public class MainActivity extends Activity {
             });
         }
 
-        /** 后台下载视频到 下载/个人助手/，完成或失败通过 window.__paDl(cb, msg) 回报 */
+        /** 后台下载视频到 下载/个人助手/，进度通过 __paDlProg，结果通过 window.__paDl(cb, msg) 回报 */
         @JavascriptInterface
         public void saveVideo(final String url, final String fileName, final String referer, final String ua, final String cb) {
             if (url == null || url.isEmpty()) { replyDl(cb, "直链是空的"); return; }
@@ -478,8 +501,13 @@ public class MainActivity extends Activity {
                     String msg;
                     String name = (fileName == null || fileName.trim().isEmpty()) ? "video.mp4" : fileName.trim();
                     name = name.replaceAll("[\\\\/:*?\"<>|]", "_");
+                    java.net.HttpURLConnection c = null;
+                    InputStream in = null;
+                    OutputStream out = null;
+                    Uri uri = null;
+                    boolean ok = false;
                     try {
-                        java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
+                        c = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
                         c.setInstanceFollowRedirects(true);
                         c.setConnectTimeout(15000);
                         c.setReadTimeout(120000);
@@ -487,28 +515,49 @@ public class MainActivity extends Activity {
                                 ? "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/124.0 Mobile Safari/537.36" : ua);
                         if (referer != null && !referer.isEmpty()) c.setRequestProperty("Referer", referer);
                         int code = c.getResponseCode();
+                        if (code == 403) throw new Exception("直链已过期或被拦截（HTTP 403），请重新解析");
                         if (code >= 400) throw new Exception("服务器返回 HTTP " + code);
-                        InputStream in = c.getInputStream();
+                        long contentLen = c.getContentLengthLong();
+                        in = c.getInputStream();
 
                         ContentValues values = new ContentValues();
                         values.put(MediaStore.Downloads.DISPLAY_NAME, name);
                         values.put(MediaStore.Downloads.MIME_TYPE, "video/mp4");
                         values.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/个人助手");
-                        Uri uri = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+                        uri = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
                         if (uri == null) throw new Exception("创建文件失败");
-                        OutputStream out = getContentResolver().openOutputStream(uri);
+                        out = getContentResolver().openOutputStream(uri);
                         if (out == null) throw new Exception("打开文件失败");
                         byte[] buf = new byte[8192];
                         long total = 0;
+                        int lastPct = -1;
+                        long lastPush = 0;
                         int n;
-                        while ((n = in.read(buf)) > 0) { out.write(buf, 0, n); total += n; }
-                        out.close();
-                        in.close();
+                        while ((n = in.read(buf)) > 0) {
+                            out.write(buf, 0, n);
+                            total += n;
+                            long now = System.currentTimeMillis();
+                            int pct = contentLen > 0 ? (int) Math.min(100, (total * 100L) / contentLen) : -1;
+                            if ((pct >= 0 && pct >= lastPct + 2) || now - lastPush >= 250) {
+                                lastPct = pct;
+                                lastPush = now;
+                                replyDlProgress(cb, pct, total, contentLen);
+                            }
+                        }
+                        out.flush();
+                        if (total == 0) throw new Exception("下载到的视频是空的");
+                        ok = true;
                         msg = "下载完成";
                     } catch (Exception e) {
-                        msg = "下载失败：" + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
+                        msg = "下载失败：" + friendlyNetErr(e);
+                    } finally {
+                        try { if (out != null) out.close(); } catch (Exception ignored) {}
+                        try { if (in != null) in.close(); } catch (Exception ignored) {}
+                        if (c != null) c.disconnect();
+                        if (!ok && uri != null) {
+                            try { getContentResolver().delete(uri, null, null); } catch (Exception ignored) {}
+                        }
                     }
-                    boolean ok = "下载完成".equals(msg);
                     Notifications.notifyDownload(MainActivity.this,
                             ok ? "下载完成" : "下载失败", ok ? name : msg);
                     replyDl(cb, msg);
@@ -524,13 +573,19 @@ public class MainActivity extends Activity {
                 @Override
                 public void run() {
                     String msg;
+                    java.net.HttpURLConnection c = null;
+                    InputStream in = null;
+                    OutputStream out = null;
+                    Uri uri = null;
+                    boolean ok = false;
                     try {
-                        java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
+                        c = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
                         c.setInstanceFollowRedirects(true);
                         c.setConnectTimeout(15000);
                         c.setReadTimeout(60000);
                         c.setRequestProperty("User-Agent", "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1");
                         int code = c.getResponseCode();
+                        if (code == 403) throw new Exception("图片链接已过期（HTTP 403），请重新解析");
                         if (code >= 400) throw new Exception("服务器返回 HTTP " + code);
                         String ct = c.getContentType();
                         String mime = (ct != null && ct.startsWith("image/")) ? ct.split(";")[0].trim() : "";
@@ -540,25 +595,32 @@ public class MainActivity extends Activity {
                         name = name.replaceAll("[\\\\/:*?\"<>|]", "_");
                         if (!name.toLowerCase().endsWith(ext)) name = name + ext;
 
-                        InputStream in = c.getInputStream();
+                        in = c.getInputStream();
                         ContentValues values = new ContentValues();
                         values.put(MediaStore.Images.Media.DISPLAY_NAME, name);
                         values.put(MediaStore.Images.Media.MIME_TYPE, mime);
                         values.put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/个人助手");
-                        Uri uri = getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values);
+                        uri = getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values);
                         if (uri == null) throw new Exception("创建文件失败");
-                        OutputStream out = getContentResolver().openOutputStream(uri);
+                        out = getContentResolver().openOutputStream(uri);
                         if (out == null) throw new Exception("打开文件失败");
                         byte[] buf = new byte[8192];
                         long total = 0;
                         int n;
                         while ((n = in.read(buf)) > 0) { out.write(buf, 0, n); total += n; }
-                        out.close();
-                        in.close();
+                        out.flush();
                         if (total == 0) throw new Exception("下载到的文件是空的");
+                        ok = true;
                         msg = "保存成功";
                     } catch (Exception e) {
-                        msg = "保存失败：" + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
+                        msg = "保存失败：" + friendlyNetErr(e);
+                    } finally {
+                        try { if (out != null) out.close(); } catch (Exception ignored) {}
+                        try { if (in != null) in.close(); } catch (Exception ignored) {}
+                        if (c != null) c.disconnect();
+                        if (!ok && uri != null) {
+                            try { getContentResolver().delete(uri, null, null); } catch (Exception ignored) {}
+                        }
                     }
                     replyDl(cb, msg);
                 }
